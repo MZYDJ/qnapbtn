@@ -1,6 +1,6 @@
 appname=qnapbtn
 version=0.6.0
-display_name=面板按键触发
+display_name=面板按键
 desc=监听 QNAP 前面板按键（qnap8528 驱动注册的输入设备），按下后执行自定义命令/脚本，或切换指定 systemd 服务的启停；命令执行身份可选 root 或降权到应用用户。非 QNAP 官方应用，需要设备已加载 qnap8528 内核模块。
 source=thirdparty
 platform=x86
