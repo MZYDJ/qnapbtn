@@ -1,0 +1,16 @@
+#!/bin/bash
+# install_init: 安装文件落地前执行
+set -u
+
+logfile="${TRIM_TEMP_LOGFILE:-/dev/null}"
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "未找到 python3，本应用需要系统自带的 python3 才能运行。" > "$logfile"
+  exit 1
+fi
+
+if [ ! -d /sys/devices/platform/qnap8528 ]; then
+  echo "提示：当前系统未检测到 qnap8528 驱动，应用可以安装，但按键要等驱动加载后才会响应。" > "$logfile"
+fi
+
+exit 0

@@ -1,0 +1,4 @@
+#!/bin/bash
+# config_init: 配置变更前执行（当前无需处理）
+set -u
+exit 0

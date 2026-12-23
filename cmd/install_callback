@@ -1,0 +1,17 @@
+#!/bin/bash
+# install_callback: 文件落地后执行，写入初始配置
+set -u
+
+if [ -x "$TRIM_APPDEST/write_conf.sh" ]; then
+  bash "$TRIM_APPDEST/write_conf.sh"
+fi
+
+# 把生效值回填进设置页的 initValue，让设置页能显示当前值
+WIZARD="/var/apps/$(basename "$TRIM_APPDEST")/wizard/config"
+if [ -f "$WIZARD" ] && [ -f "$TRIM_APPDEST/gen_wizard.py" ] && command -v python3 >/dev/null 2>&1; then
+  python3 "$TRIM_APPDEST/gen_wizard.py" \
+    --conf "${TRIM_PKGETC:?}/config.conf" --out "$WIZARD" \
+    >> "${TRIM_PKGVAR:-/tmp}/wizard.log" 2>&1 || true
+fi
+
+exit 0

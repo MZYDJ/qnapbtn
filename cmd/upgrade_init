@@ -1,0 +1,10 @@
+#!/bin/bash
+# upgrade_init: 升级前停止服务
+set -u
+
+MAIN="$TRIM_APPDEST/../cmd/main"
+if [ -x "$MAIN" ]; then
+  bash "$MAIN" stop >/dev/null 2>&1
+fi
+
+exit 0

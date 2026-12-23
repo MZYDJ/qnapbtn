@@ -1,0 +1,34 @@
+#!/bin/bash
+# uninstall_init: 卸载前执行，先停掉守护进程
+set -u
+
+MAIN="$TRIM_APPDEST/../cmd/main"
+if [ -x "$MAIN" ]; then
+  bash "$MAIN" stop >/dev/null 2>&1
+fi
+
+if [ -f "$TRIM_PKGVAR/qnapbtn.pid" ]; then
+  pid=$(cat "$TRIM_PKGVAR/qnapbtn.pid" 2>/dev/null)
+  if [ -n "${pid:-}" ]; then
+    kill -9 "$pid" 2>/dev/null
+  fi
+  rm -f "$TRIM_PKGVAR/qnapbtn.pid"
+fi
+
+# 控制接口的 socket 文件：正常退出会自己删，被 kill -9 时会留下残骸
+rm -f /run/qnapbtn/ctl.sock 2>/dev/null
+rmdir /run/qnapbtn 2>/dev/null
+
+# 如果应用用的是“切换服务 + 开机自动停止”，卸载时把它启回来，
+# 免得卸载后屏幕上一直空着，要等下次重启才恢复。
+CONF="$TRIM_PKGETC/config.conf"
+if [ -f "$CONF" ]; then
+  action=$(sed -n 's/^action=//p' "$CONF" | head -n 1)
+  boot_stop=$(sed -n 's/^boot_stop=//p' "$CONF" | head -n 1)
+  unit=$(sed -n 's/^unit=//p' "$CONF" | head -n 1)
+  if [ "$action" = "toggle_unit" ] && [ "$boot_stop" = "1" ] && [ -n "$unit" ]; then
+    /bin/systemctl start "$unit" >/dev/null 2>&1
+  fi
+fi
+
+exit 0

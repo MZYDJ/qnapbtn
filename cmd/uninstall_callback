@@ -1,0 +1,6 @@
+#!/bin/bash
+# uninstall_callback: 清理残留（配置文件由平台目录回收）
+set -u
+
+rm -f "$TRIM_PKGVAR/qnapbtn.pid"
+exit 0

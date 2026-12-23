@@ -1,0 +1,86 @@
+#!/bin/bash
+# main: 处理 start / stop / status
+set -u
+
+APP="$TRIM_APPDEST/qnapbtn.py"
+CONF="$TRIM_PKGETC/config.conf"
+PIDF="$TRIM_PKGVAR/qnapbtn.pid"
+TRIGGER_LOG="$TRIM_PKGVAR/trigger.log"
+DAEMON_LOG="$TRIM_PKGVAR/daemon.log"
+LOGFILE="${TRIM_TEMP_LOGFILE:-/dev/null}"
+
+is_running() {
+  [ -f "$PIDF" ] || return 3
+  pid=$(cat "$PIDF" 2>/dev/null)
+  [ -n "${pid:-}" ] || return 3
+  kill -0 "$pid" 2>/dev/null || return 3
+  return 0
+}
+
+do_start() {
+  if is_running; then
+    return 0
+  fi
+  if [ ! -f "$CONF" ]; then
+    echo "配置文件缺失（$CONF），请重新安装应用。" > "$LOGFILE"
+    return 1
+  fi
+  if [ ! -f "$APP" ]; then
+    echo "程序文件缺失（$APP），请重新安装应用。" > "$LOGFILE"
+    return 1
+  fi
+  mkdir -p "$TRIM_PKGVAR"
+  mkdir -p /run/qnapbtn 2>/dev/null
+  rm -f "$PIDF"
+  # daemon.log 收的是进程 stdout/stderr（含 traceback），程序自己不轮转，这里兜底：
+  # 超过 5MB 就留一份 .1，避免长期运行把 @appdata 撑大。
+  if [ -f "$DAEMON_LOG" ]; then
+    size=$(stat -c %s "$DAEMON_LOG" 2>/dev/null || echo 0)
+    if [ "${size:-0}" -gt 5242880 ]; then
+      mv -f "$DAEMON_LOG" "$DAEMON_LOG.1" 2>/dev/null
+    fi
+  fi
+  set -- --config "$CONF" --log "$TRIGGER_LOG" --pidfile "$PIDF" --ctl-socket /run/qnapbtn/ctl.sock
+  if [ -n "${TRIM_SERVICE_PORT:-}" ]; then
+    set -- "$@" --http-port "$TRIM_SERVICE_PORT"
+  fi
+  if command -v setsid >/dev/null 2>&1; then
+    nohup setsid python3 -u "$APP" "$@" >> "$DAEMON_LOG" 2>&1 < /dev/null &
+  else
+    nohup python3 -u "$APP" "$@" >> "$DAEMON_LOG" 2>&1 < /dev/null &
+  fi
+  sleep 1
+  if is_running; then
+    return 0
+  fi
+  echo "按键服务启动失败，详见 $DAEMON_LOG" > "$LOGFILE"
+  return 1
+}
+
+do_stop() {
+  if [ -f "$PIDF" ]; then
+    pid=$(cat "$PIDF" 2>/dev/null)
+    if [ -n "${pid:-}" ] && kill -0 "$pid" 2>/dev/null; then
+      kill "$pid" 2>/dev/null
+      i=0
+      while [ $i -lt 20 ]; do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.2
+        i=$((i + 1))
+      done
+      kill -9 "$pid" 2>/dev/null
+    fi
+    rm -f "$PIDF"
+  fi
+  return 0
+}
+
+case "${1:-}" in
+  start) do_start ;;
+  stop) do_stop ;;
+  status) is_running ;;
+  *)
+    echo "未知参数：${1:-}" > "$LOGFILE"
+    exit 1
+    ;;
+esac

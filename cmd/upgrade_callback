@@ -1,0 +1,18 @@
+#!/bin/bash
+# upgrade_callback: 升级后回填设置页并启动服务
+set -u
+
+# 升级会覆盖 wizard/config，这里重新回填一次当前生效值
+WIZARD="/var/apps/$(basename "$TRIM_APPDEST")/wizard/config"
+if [ -f "$WIZARD" ] && [ -f "$TRIM_APPDEST/gen_wizard.py" ] && command -v python3 >/dev/null 2>&1; then
+  python3 "$TRIM_APPDEST/gen_wizard.py" \
+    --conf "${TRIM_PKGETC:?}/config.conf" --out "$WIZARD" \
+    >> "${TRIM_PKGVAR:-/tmp}/wizard.log" 2>&1 || true
+fi
+
+MAIN="$TRIM_APPDEST/../cmd/main"
+if [ -x "$MAIN" ]; then
+  bash "$MAIN" start >/dev/null 2>&1
+fi
+
+exit 0
