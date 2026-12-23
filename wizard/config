@@ -1,0 +1,151 @@
+[
+  {
+    "stepTitle": "基本设置",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "输入框里显示的是当前生效值（由应用在每次保存后回填）。改哪项就动哪项；把某项清空后保存，该项会保持原值不变。要换监听按键、指示灯模式或按键动作，在下一步。完整当前配置也可在状态页 http://<NAS地址>:8899/ 查看。"
+      },
+      {
+        "type": "text",
+        "field": "wizard_command",
+        "label": "按下时执行的命令或脚本，例：bash /vol1/@appdata/qnapbtn/scripts/xx.sh",
+        "initValue": ""
+      },
+      {
+        "type": "text",
+        "field": "wizard_cooldown",
+        "label": "防抖间隔（秒），期间重复按下会被忽略",
+        "initValue": "",
+        "rules": [
+          { "pattern": "^$|^[0-9]+$", "message": "只能填写整数" }
+        ]
+      }
+    ]
+  },
+  {
+    "stepTitle": "高级设置（一般不用改）",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "选中的就是当前生效值。指示灯：solid=命令执行期间常亮；blink=执行期间闪烁（只在「执行命令」模式有意义）；off=程序完全不碰 LED。用「切换服务」模式想让灯跟着服务状态走，选 solid；命令模式由脚本自己管灯，选 off。LED 节点名：qnap8528::usb 是按键旁那颗，status 是系统状态灯，hdd1~4 是硬盘活动灯（会被读写占用）。注意：动作选「切换服务」后，第一页的命令不会被执行，值会原样保留。命令执行身份选「包用户」时，脚本里就不能再 systemctl 或写面板 LED。状态页只读，能真正触发动作的接口在 unix socket 上，要手动触发得在 NAS 上 sudo curl。"
+      },
+      {
+        "type": "radio",
+        "field": "wizard_button",
+        "label": "监听哪个按键",
+        "initValue": "BTN_2",
+        "options": [
+          { "label": "USB Copy 键（BTN_2，前面板）", "value": "BTN_2" },
+          { "label": "Reset 键（BTN_1，机箱背面小孔）", "value": "BTN_1" },
+          { "label": "机箱开启（BTN_0）", "value": "BTN_0" }
+        ]
+      },
+      {
+        "type": "radio",
+        "field": "wizard_action",
+        "label": "按键动作",
+        "initValue": "command",
+        "options": [
+          { "label": "执行上面的命令 / 脚本", "value": "command" },
+          { "label": "切换下面的 systemd 服务（内建启停切换）", "value": "toggle_unit" }
+        ]
+      },
+      {
+        "type": "radio",
+        "field": "wizard_cmd_user",
+        "label": "命令以谁的身份执行（仅「执行命令」模式有效；切换服务永远需要 root）",
+        "initValue": "root",
+        "options": [
+          { "label": "root：权限最大，脚本里可以直接 systemctl、写面板 LED", "value": "root" },
+          { "label": "包用户（qnapbtn）：降权执行，只能动自己有权限的文件", "value": "package" }
+        ]
+      },
+      {
+        "type": "radio",
+        "field": "wizard_led_mode",
+        "label": "指示灯模式",
+        "initValue": "solid",
+        "options": [
+          { "label": "solid 常亮（命令执行期间亮）", "value": "solid" },
+          { "label": "blink 闪烁（命令执行期间闪）", "value": "blink" },
+          { "label": "off 不控制（灯交给脚本）", "value": "off" }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_unit",
+        "label": "要切换的 systemd 单元，仅「切换服务」模式有效，例：getty@tty1.service",
+        "initValue": "",
+        "rules": [
+          { "pattern": "^$|^[A-Za-z0-9@._-]+$", "message": "只能填写 systemd 单元名" }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_led",
+        "label": "LED 节点名（扫到 /sys/class/leds 节点时，这一项保存后会变成单选框；默认 qnap8528::usb）",
+        "initValue": "",
+        "rules": [
+          { "pattern": "^$|^[A-Za-z0-9@._:-]+$", "message": "只能包含字母、数字和 @ . _ : -" }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_led_blink_ms",
+        "label": "闪烁半周期（毫秒），仅 blink 模式使用",
+        "initValue": "",
+        "rules": [
+          { "pattern": "^$|^[0-9]+$", "message": "只能填写整数" }
+        ]
+      },
+      {
+        "type": "radio",
+        "field": "wizard_boot_stop",
+        "label": "应用启动时先停止该服务（仅「切换服务」模式有效，每次开机只做一次）",
+        "initValue": "0",
+        "options": [
+          { "label": "是，开机先把服务停掉", "value": "1" },
+          { "label": "否，开机不碰它", "value": "0" }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_http_port",
+        "label": "状态页端口：只提供只读状态；0=完全关闭状态页（桌面图标会打不开，按键服务照常运行）",
+        "initValue": "",
+        "rules": [
+          { "pattern": "^$|^[0-9]{1,5}$", "message": "只能填写 0-65535 的数字" }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_ctl_socket",
+        "label": "控制接口 unix socket 路径（默认 /run/qnapbtn/ctl.sock，仅本机 root 可通过它手动触发）",
+        "initValue": "",
+        "rules": [
+          { "pattern": "^$|^/[A-Za-z0-9@._/-]*$", "message": "只能填写以 / 开头的绝对路径" }
+        ]
+      },
+      {
+        "type": "radio",
+        "field": "wizard_debug",
+        "label": "调试日志",
+        "initValue": "0",
+        "options": [
+          { "label": "只记录按键触发和命令结果（默认）", "value": "0" },
+          { "label": "还记录每一个输入事件（日志会迅速变大）", "value": "1" }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_device_name",
+        "label": "输入设备名，一般不用改（驱动注册的名字，默认 qnap8528）",
+        "initValue": "",
+        "rules": [
+          { "pattern": "^$|^[A-Za-z0-9._:-]+$", "message": "只能包含字母、数字和 . _ : -" }
+        ]
+      }
+    ]
+  }
+]
