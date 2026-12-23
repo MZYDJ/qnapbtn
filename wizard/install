@@ -1,0 +1,156 @@
+[
+  {
+    "stepTitle": "基本设置",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "本应用监听 QNAP 前面板按键（qnap8528 驱动注册的输入设备），按下后执行一条命令或脚本。驱动未加载时仍可安装运行，但按键不会响应。装好后可在「应用设置」里继续修改。"
+      },
+      {
+        "type": "radio",
+        "field": "wizard_button",
+        "label": "监听哪个按键",
+        "initValue": "BTN_2",
+        "options": [
+          { "label": "USB Copy 键（BTN_2，面板）", "value": "BTN_2" },
+          { "label": "Reset 键（BTN_1，机箱背面小孔）", "value": "BTN_1" },
+          { "label": "机箱开启（BTN_0）", "value": "BTN_0" }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_command",
+        "label": "按下时执行的命令或脚本，例：bash /vol1/@appdata/qnapbtn/scripts/xx.sh",
+        "initValue": "logger -t qnapbtn 前面板按键已触发",
+        "rules": [
+          { "required": true, "message": "请填写要执行的命令或脚本路径" }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_cooldown",
+        "label": "防抖间隔（秒），期间重复按下会被忽略",
+        "initValue": "3",
+        "rules": [
+          { "required": true, "message": "请填写防抖秒数" },
+          { "pattern": "^[0-9]+$", "message": "只能填写整数" }
+        ]
+      }
+    ]
+  },
+  {
+    "stepTitle": "高级设置（一般不用改）",
+    "items": [
+      {
+        "type": "tips",
+        "helpText": "指示灯由程序控制时：命令执行期间亮（或闪），命令结束熄灭。如果希望灯由脚本自己控制（例如做成跟着某个服务状态的常亮灯），请把模式设为 off，程序就完全不碰 LED。命令执行身份默认 root（脚本里可以直接 systemctl、写 LED）；如果希望脚本没有 root 权限，把它改成包用户。状态页是只读的，能触发动作的接口只开在 unix socket 上。"
+      },
+      {
+        "type": "radio",
+        "field": "wizard_led_mode",
+        "label": "指示灯模式",
+        "initValue": "solid",
+        "options": [
+          { "label": "solid 常亮（命令执行期间亮）", "value": "solid" },
+          { "label": "blink 闪烁（命令执行期间闪）", "value": "blink" },
+          { "label": "off 不控制（灯交给脚本）", "value": "off" }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_led",
+        "label": "LED 节点名（/sys/class/leds/ 下的目录名）",
+        "initValue": "qnap8528::usb",
+        "rules": [
+          { "required": true, "message": "请填写 LED 节点名" },
+          { "pattern": "^[A-Za-z0-9@._:-]+$", "message": "只能包含字母、数字和 @ . _ : -" }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_led_blink_ms",
+        "label": "闪烁半周期（毫秒），仅 blink 模式使用",
+        "initValue": "200",
+        "rules": [
+          { "pattern": "^[0-9]+$", "message": "只能填写整数" }
+        ]
+      },
+      {
+        "type": "radio",
+        "field": "wizard_action",
+        "label": "按键动作（执行命令最通用，脚本里可以任意实现逻辑）",
+        "initValue": "command",
+        "options": [
+          { "label": "执行上面的命令 / 脚本", "value": "command" },
+          { "label": "切换下面的 systemd 服务（内建启停切换）", "value": "toggle_unit" }
+        ]
+      },
+      {
+        "type": "radio",
+        "field": "wizard_cmd_user",
+        "label": "命令以谁的身份执行（仅「执行命令」模式有效；切换服务永远需要 root）",
+        "initValue": "root",
+        "options": [
+          { "label": "root：权限最大，脚本里可以直接 systemctl、写面板 LED", "value": "root" },
+          { "label": "包用户（qnapbtn）：降权执行，只能动自己有权限的文件", "value": "package" }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_unit",
+        "label": "要切换的服务单元，仅“切换服务”模式有效，例：getty@tty1.service",
+        "initValue": "",
+        "rules": [
+          { "pattern": "^$|^[A-Za-z0-9@._-]+$", "message": "只能填写 systemd 单元名" }
+        ]
+      },
+      {
+        "type": "radio",
+        "field": "wizard_boot_stop",
+        "label": "应用启动时先停止该服务（仅「切换服务」模式有效，每次开机只执行一次）",
+        "initValue": "0",
+        "options": [
+          { "label": "是，开机先把服务停掉", "value": "1" },
+          { "label": "否，开机不碰它", "value": "0" }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_http_port",
+        "label": "状态页端口，只提供只读状态；填 0 表示关闭状态页（桌面图标会打不开，但按键服务照常运行）",
+        "initValue": "8899",
+        "rules": [
+          { "pattern": "^[0-9]{1,5}$", "message": "只能填写 0-65535 的数字" }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_ctl_socket",
+        "label": "控制接口 unix socket 路径（能真正触发动作的接口，默认 /run/qnapbtn/ctl.sock）",
+        "initValue": "/run/qnapbtn/ctl.sock",
+        "rules": [
+          { "pattern": "^$|^/[A-Za-z0-9@._/-]*$", "message": "只能填写以 / 开头的绝对路径" }
+        ]
+      },
+      {
+        "type": "radio",
+        "field": "wizard_debug",
+        "label": "调试日志",
+        "initValue": "0",
+        "options": [
+          { "label": "只记录按键触发和命令结果（默认）", "value": "0" },
+          { "label": "还记录每一个输入事件（日志会迅速变大）", "value": "1" }
+        ]
+      },
+      {
+        "type": "text",
+        "field": "wizard_device_name",
+        "label": "输入设备名，一般不用改（驱动注册的名字，默认 qnap8528）",
+        "initValue": "qnap8528",
+        "rules": [
+          { "pattern": "^$|^[A-Za-z0-9._:-]+$", "message": "只能包含字母、数字和 . _ : -" }
+        ]
+      }
+    ]
+  }
+]
