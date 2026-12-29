@@ -8,6 +8,16 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# .NET 的 File API 用的是进程级 [Environment]::CurrentDirectory，PowerShell 的
+# Push-Location/Set-Location 不会同步它，相对路径会落到调用者的初始目录。
+# 这里统一按当前 PowerShell 位置补成绝对路径，避免打包时找不到输入文件。
+function Resolve-Relative([string]$p) {
+    if ([System.IO.Path]::IsPathRooted($p)) { return $p }
+    return [System.IO.Path]::Combine((Get-Location).ProviderPath, $p)
+}
+$InFpk = Resolve-Relative $InFpk
+$OutFpk = Resolve-Relative $OutFpk
+
 function Get-TarEntries {
     param([byte[]]$Data)
     $list = [System.Collections.Generic.List[object]]::new()
