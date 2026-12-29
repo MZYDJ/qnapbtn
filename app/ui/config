@@ -1,6 +1,6 @@
 {
   ".url": {
-    "qnapbtn.main": {
+    "com.mzydj.panelbtn.main": {
       "title": "面板按键",
       "icon": "images/icon_{0}.png",
       "type": "iframe",

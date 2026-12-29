@@ -2,7 +2,7 @@
 # install_callback: 文件落地后执行，写入初始配置
 set -u
 
-if [ -x "$TRIM_APPDEST/write_conf.sh" ]; then
+if [ -f "$TRIM_APPDEST/write_conf.sh" ]; then
   bash "$TRIM_APPDEST/write_conf.sh"
 fi
 

@@ -2,7 +2,7 @@
 # config_callback: 配置变更后执行，重写配置并按需重启服务
 set -u
 
-if [ -x "$TRIM_APPDEST/write_conf.sh" ]; then
+if [ -f "$TRIM_APPDEST/write_conf.sh" ]; then
   bash "$TRIM_APPDEST/write_conf.sh"
 fi
 
@@ -15,7 +15,7 @@ if [ -f "$WIZARD" ] && [ -f "$TRIM_APPDEST/gen_wizard.py" ] && command -v python
 fi
 
 MAIN="$TRIM_APPDEST/../cmd/main"
-if [ -x "$MAIN" ]; then
+if [ -f "$MAIN" ]; then
   bash "$MAIN" stop >/dev/null 2>&1
   bash "$MAIN" start >/dev/null 2>&1
 fi
