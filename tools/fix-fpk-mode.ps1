@@ -1,6 +1,9 @@
 param(
     [Parameter(Mandatory = $true)][string]$InFpk,
-    [Parameter(Mandatory = $true)][string]$OutFpk
+    [Parameter(Mandatory = $true)][string]$OutFpk,
+    # 签名包必须用这个开关：只改外层 cmd/* 的权限位，绝不重压 app.tgz
+    # （重压会改变 app.tgz 的内容哈希，META-INF/checksums.json 立刻失效）
+    [switch]$SkipAppTgz
 )
 
 $ErrorActionPreference = 'Stop'
@@ -112,7 +115,7 @@ foreach ($e in $entries) {
         $e.Mode = 493  # 0755
         continue
     }
-    if ($e.Name -eq 'app.tgz') {
+    if ($e.Name -eq 'app.tgz' -and -not $SkipAppTgz) {
         $inner = Expand-Gzip $e.Content
         $innerEntries = Get-TarEntries $inner
         foreach ($ie in $innerEntries) {
