@@ -1,6 +1,6 @@
 {
   ".url": {
-    "com.mzydj.panelbtn.main": {
+    "com.BI9BZW.panelbtn.main": {
       "title": "面板按键",
       "icon": "images/icon_{0}.png",
       "type": "iframe",
