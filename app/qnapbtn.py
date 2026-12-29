@@ -9,6 +9,7 @@
 import atexit
 import glob
 import html
+import json
 import os
 import signal
 import socketserver
@@ -230,14 +231,32 @@ class Led:
 
 
 def package_user():
-    """本应用对应的包用户（fnOS 安装时即以应用名建用户）。
+    """本应用对应的包用户（取安装时 config/privilege 里 username 声明的那个）。
 
     守护进程本身以 root 运行（读 LED、切 systemd 需要），但「命令」可以按需
-    降权到包用户执行。
+    降权到包用户执行。环境变量 TRIM_RUN_USERNAME 在 run-as=root 时会返回
+    root，不能直接当成包用户名，所以优先读 privilege 文件。
     """
+    appname = os.path.basename((os.environ.get("TRIM_APPDEST") or "").rstrip("/"))
+    cands = []
+    etc = (os.environ.get("TRIM_PKGETC") or "").strip()
+    if etc:
+        cands.append(os.path.join(etc, "config", "privilege"))
+    if appname:
+        cands.append("/var/apps/%s/etc/config/privilege" % appname)
+        cands.append("/usr/local/apps/@appconf/%s/config/privilege" % appname)
+    for path in cands:
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        user = (data.get("username") or "").strip() if isinstance(data, dict) else ""
+        if user and user != "root":
+            return user
     for env in ("TRIM_RUN_USERNAME", "TRIM_USERNAME"):
         value = (os.environ.get(env) or "").strip()
-        if value:
+        if value and value != "root":
             return value
     return "qnapbtn"
 
@@ -372,55 +391,68 @@ PAGE_TMPL = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>面板按键</title>
 <style>
-body{margin:0;padding:24px;font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
-background:#f5f6f8;color:#1f2328}
-@media (prefers-color-scheme:dark){body{background:#17181b;color:#e6e8eb}
-.card{background:#212226 !important;border-color:#2e3035 !important}
-pre{background:#1a1b1e !important;color:#cfd3d8 !important}
-.k{color:#8b9199}}
+:root{--bg:#f5f6f8;--card:#ffffff;--line:#e3e5e8;--fg:#1f2328;--muted:#6b7280}
+@media (prefers-color-scheme:dark){:root{--bg:#17181b;--card:#212226;--line:#2e3035;--fg:#e6e8eb;--muted:#8b9199}}
+*{box-sizing:border-box}
+body{margin:0;padding:20px;font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+background:var(--bg);color:var(--fg);-webkit-text-size-adjust:100%}
 .wrap{max-width:880px;margin:0 auto}
-h1{font-size:18px;margin:0 0 16px}
-.card{background:#fff;border:1px solid #e3e5e8;border-radius:10px;padding:16px;margin-bottom:16px}
-table{border-collapse:collapse;width:100%;font-size:14px}
-td{padding:6px 0;vertical-align:top}
-td.k{width:120px;color:#6b7280}
+h1{font-size:18px;margin:0 0 4px}
+.sub{font-size:12px;color:var(--muted);margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.kv .row{display:flex;gap:14px;padding:8px 0;border-bottom:1px solid var(--line)}
+.kv .row:last-child{border-bottom:0;padding-bottom:0}
+.kv .k{flex:0 0 104px;color:var(--muted);font-size:14px}
+.kv .v{flex:1 1 auto;min-width:0;font-size:14px;line-height:1.55;word-break:break-word;overflow-wrap:anywhere}
 pre{background:#0f1115;color:#d6dae0;border-radius:8px;padding:12px;overflow:auto;
 font:12px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;max-height:420px;margin:0}
-button{appearance:none;border:0;border-radius:8px;padding:9px 16px;font-size:14px;
-background:#2f6feb;color:#fff;cursor:pointer}
-button:active{transform:translateY(1px)}
+code{font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:rgba(127,127,127,.16);
+border-radius:4px;padding:1px 5px;word-break:break-all}
 .ok{color:#1a7f37}.bad{color:#cf222e}
-.tip{font-size:12px;color:#8b9199;margin-top:8px}
+.tip{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.head strong{font-size:14px}
+.head a{font-size:13px;color:#2f6feb;text-decoration:none;white-space:nowrap}
+footer{font-size:12px;color:var(--muted);text-align:center;padding:2px 0 10px;line-height:2}
+footer a{color:#2f6feb;text-decoration:none;word-break:break-all}
+@media (max-width:560px){
+body{padding:14px}
+h1{font-size:17px}
+.card{padding:14px}
+.kv .row{display:block;padding:9px 0}
+.kv .k{display:block;flex:none;font-size:12px;margin-bottom:3px}
+pre{font-size:11px;max-height:320px}
+}
 </style></head><body><div class="wrap">
-<h1>QNAP 面板按键触发</h1>
-<div class="card"><table>
-<tr><td class="k">驱动</td><td>__DRIVER__</td></tr>
-<tr><td class="k">输入设备</td><td>__DEVICE__</td></tr>
-<tr><td class="k">监听按键</td><td>__BUTTON__</td></tr>
-<tr><td class="k">防抖间隔</td><td>__COOLDOWN__ 秒</td></tr>
-<tr><td class="k">按键动作</td><td>__ACTION__</td></tr>
-<tr><td class="k">执行身份</td><td>__CMDUSER__</td></tr>
-<tr><td class="k">指示灯</td><td>__LED__</td></tr>
-<tr><td class="k">开机先停服务</td><td>__BOOTSTOP__</td></tr>
-<tr><td class="k">状态页端口</td><td>__PORT__</td></tr>
-<tr><td class="k">控制接口</td><td><code>__CTLSOCK__</code></td></tr>
-<tr><td class="k">调试日志</td><td>__DEBUG__</td></tr>
-<tr><td class="k">配置文件</td><td><code>__CONF__</code></td></tr>
-</table>
+<h1>面板按键</h1>
+<p class="sub">QNAP 前面板按键监听 · 本页只读</p>
+<div class="card"><div class="kv">
+<div class="row"><span class="k">驱动</span><span class="v">__DRIVER__</span></div>
+<div class="row"><span class="k">输入设备</span><span class="v">__DEVICE__</span></div>
+<div class="row"><span class="k">监听按键</span><span class="v">__BUTTON__</span></div>
+<div class="row"><span class="k">防抖间隔</span><span class="v">__COOLDOWN__ 秒</span></div>
+<div class="row"><span class="k">按键动作</span><span class="v">__ACTION__</span></div>
+<div class="row"><span class="k">执行身份</span><span class="v">__CMDUSER__</span></div>
+<div class="row"><span class="k">指示灯</span><span class="v">__LED__</span></div>
+<div class="row"><span class="k">开机先停服务</span><span class="v">__BOOTSTOP__</span></div>
+<div class="row"><span class="k">状态页端口</span><span class="v">__PORT__</span></div>
+<div class="row"><span class="k">控制接口</span><span class="v"><code>__CTLSOCK__</code></span></div>
+<div class="row"><span class="k">调试日志</span><span class="v">__DEBUG__</span></div>
+<div class="row"><span class="k">配置文件</span><span class="v"><code>__CONF__</code></span></div>
+</div>
 <div class="tip">以上为 config.conf 的当前生效值；设置页输入框被清空时以此为准。</div>
 <div class="tip" style="margin-top:10px">__ACTIONTIP__</div>
 </div>
 <div class="card">
-<div style="margin-bottom:10px"><strong style="font-size:14px">在本机手动触发一次</strong></div>
-<div class="tip">控制接口只监听 unix socket，不对外开放 TCP；需要在 NAS 上以 root（sudo）执行：</div>
+<div class="head"><strong>在本机手动触发一次</strong></div>
+<div class="tip" style="margin-top:0">控制接口只监听 unix socket，不对外开放 TCP；需要在 NAS 上以 root（sudo）执行：</div>
 <pre>__CTLCMD__</pre>
 </div>
 <div class="card">
-<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-<strong style="font-size:14px">最近日志</strong>
-<a href="/" style="font-size:13px;color:#2f6feb;text-decoration:none">刷新</a></div>
+<div class="head"><strong>最近日志</strong><a href="/">刷新</a></div>
 <pre>__LOG__</pre>
 </div>
+<footer>源码与问题反馈：<a href="https://github.com/MZYDJ/qnapbtn" target="_blank" rel="noreferrer">github.com/MZYDJ/qnapbtn</a></footer>
 </div></body></html>
 """
 
