@@ -1,7 +1,7 @@
 {
-    "defaults": {
-        "run-as": "root"
-    },
-    "username": "qnapbtn",
-    "groupname": "qnapbtn"
+  "defaults": {
+    "run-as": "root"
+  },
+  "username": "qnapbtn",
+  "groupname": "qnapbtn"
 }
